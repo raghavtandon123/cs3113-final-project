@@ -63,7 +63,7 @@ void Menu::render()
                        { i * 48.0f, mOrigin.y * 2 - 48, 48, 48 }, { 0, 0 }, 0, WHITE);
     }
 
-    drawShadowText("MINE HOP", mOrigin.x, 70, 84, ColorFromHex("#ffd84d"));
+    drawShadowText("MINE TREK", mOrigin.x, 70, 84, ColorFromHex("#ffd84d"));
     drawCentredText("a Minesweeper adventure", mOrigin.x, 160, 22, ColorFromHex("#c3fae8"));
 
     for (Entity *e : mGameState.props) e->render();
@@ -76,7 +76,7 @@ void Menu::render()
     drawCentredText("HOW TO PLAY", mOrigin.x, 425, 20, ColorFromHex("#8ce99a"));
     drawCentredText("Uncover every safe tile to unlock the stairs. Numbers count nearby mines.", mOrigin.x, 450, 18, LIGHTGRAY);
     drawCentredText("Catch the bird, mole and winged heart for help. 3 lives for the whole game.", mOrigin.x, 472, 18, LIGHTGRAY);
-    drawCentredText("WASD / arrows: move     CLICK or F: flag     SPACE: jump 2 tiles", mOrigin.x, 500, 18, WHITE);
+    drawCentredText("WASD: walk around          CLICK: plant / remove a flag", mOrigin.x, 500, 18, WHITE);
 }
 
 void Menu::shutdown()

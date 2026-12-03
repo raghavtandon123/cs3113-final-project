@@ -11,6 +11,6 @@ https://github.com/zuujis-cc0/free-game-assets-sounds
 
 Sound effects: "Interface Sounds" by Kenney (CC0)
 https://kenney.nl/assets/interface-sounds
-  step, flag, unflag, jump, unlock
+  step, flag, unflag, unlock
 
 Explorer, helper and tile art: made for this project

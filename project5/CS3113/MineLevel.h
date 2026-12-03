@@ -15,14 +15,13 @@ struct LevelConfig
     int         columns;
     int         rows;
     int         mineCount;
-    int         jumps;
     const char *name;
     const char *musicPath;
     const char *tip;
     SceneID     nextScene;
 };
 
-enum PlayState { STANDING, WALKING_TO_TILE, JUMPING_TO_TILE, DYING, CLEARED };
+enum PlayState { PLAYING, DYING, CLEARED };
 
 class MineLevel : public Scene
 {
@@ -38,30 +37,28 @@ protected:
     int mStartCol = 0, mStartRow = 0;
     int mExitCol  = 0, mExitRow  = 0;
     int mPlayerCol = 0, mPlayerRow = 0;
-    int mTargetCol = 0, mTargetRow = 0;
     int mHoverCol  = -1, mHoverRow = -1;
 
-    PlayState   mPlayState       = STANDING;
+    PlayState   mPlayState       = PLAYING;
     float       mStateTimer      = 0.0f;
     bool        mShowAllMines    = false;
     bool        mStairsOpen      = false;
     int         mFlagsPlaced     = 0;
-    int         mQueuedDirection = -1;
     bool        mMouseWasDown    = false;
-    Vector2     mJumpStart       = {};
     const char *mMessage         = "";
     float       mMessageTimer    = 0.0f;
 
-    Sound mStepSound, mRevealSound, mFlagSound, mUnflagSound, mJumpSound,
+    Sound mStepSound, mRevealSound, mFlagSound, mUnflagSound,
           mExplosionSound, mBlockedSound, mUnlockSound, mClearSound,
           mHelperFlagSound, mHelperClearSound, mExtraLifeSound;
 
-    static constexpr float TILE_SIZE    = 48.0f;
-    static constexpr float WALK_SPEED   = 260.0f;
-    static constexpr float JUMP_SPEED   = 300.0f;
-    static constexpr float PLAYER_SIZE  = 48.0f;
-    static constexpr float MESSAGE_TIME = 2.5f;
-    static constexpr int   SAFE_RADIUS  = 2;
+    static constexpr float TILE_SIZE        = 48.0f;
+    static constexpr float WALK_SPEED       = 140.0f;
+    static constexpr float FOOT_SIZE        = 20.0f;
+    static constexpr float MINE_HITBOX_SIZE = 32.0f;
+    static constexpr float PLAYER_SIZE      = 48.0f;
+    static constexpr float MESSAGE_TIME     = 2.5f;
+    static constexpr int   SAFE_RADIUS      = 2;
 
     int     index(int col, int row) const { return row * mConfig.columns + col; }
     bool    inBounds(int col, int row) const;
@@ -69,16 +66,18 @@ protected:
     bool    worldToTile(Vector2 world, int *col, int *row) const;
 
     void generateField();
+    void countAdjacentMines();
+    bool solvableWithoutGuessing() const;
     bool allSafeTilesConnected() const;
     int  revealFrom(int col, int row);
     int  safeTilesLeft() const;
     void refreshTiles();
     void showMessage(const char *message);
 
-    void tryMove(int direction);
-    void tryJump();
     void toggleFlag(int col, int row);
-    void arriveOnTile();
+    void enterTile(int col, int row);
+    bool isBlocked(Vector2 position) const;
+    bool onMineHitbox(int col, int row) const;
     void loseLife();
     void useHelper(Entity *helper);
 

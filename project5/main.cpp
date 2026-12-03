@@ -1,6 +1,6 @@
 /**
 * Author: Raghav Tandon
-* Assignment: Mine Hop
+* Assignment: Mine Trek
 * Date due: 12/07/2026, 2:00pm
 * I pledge that I have completed this assignment without
 * collaborating with anyone else, in conformance with the
@@ -100,7 +100,7 @@ void switchToScene(Scene *scene)
 
 void initialise()
 {
-    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Mine Hop");
+    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Mine Trek");
     InitAudioDevice();
     srand(static_cast<unsigned int>(time(nullptr)));
 
@@ -131,6 +131,21 @@ void processInput()
     if      (IsKeyPressed(KEY_ONE))   { switchToScene(gScenes[LEVEL_A]); return; }
     else if (IsKeyPressed(KEY_TWO))   { switchToScene(gScenes[LEVEL_B]); return; }
     else if (IsKeyPressed(KEY_THREE)) { switchToScene(gScenes[LEVEL_C]); return; }
+
+    if (gCurrentScene->getState().player != nullptr)
+    {
+        gCurrentScene->getState().player->resetMovement();
+
+        if      (IsKeyDown(KEY_A)) gCurrentScene->getState().player->moveLeft();
+        else if (IsKeyDown(KEY_D)) gCurrentScene->getState().player->moveRight();
+
+        if      (IsKeyDown(KEY_W)) gCurrentScene->getState().player->moveUp();
+        else if (IsKeyDown(KEY_S)) gCurrentScene->getState().player->moveDown();
+
+        // to avoid faster diagonal speed
+        if (GetLength(gCurrentScene->getState().player->getMovement()) > 1.0f)
+            gCurrentScene->getState().player->normaliseMovement();
+    }
 
     Vector2 mouse = GetMousePosition();
     Vector2 worldMouse = {
@@ -185,9 +200,8 @@ void drawHUD()
         DrawTexturePro(gHearts, source, { 330.0f + i * 36.0f, 6, 32, 32 }, { 0, 0 }, 0, WHITE);
     }
 
-    char stats[80];
-    snprintf(stats, sizeof(stats), "JUMPS: %d    MINES: %d    TILES LEFT: %d",
-             state.jumpsLeft, state.minesLeft, state.tilesLeft);
+    char stats[64];
+    snprintf(stats, sizeof(stats), "MINES: %d    TILES LEFT: %d", state.minesLeft, state.tilesLeft);
     DrawText(stats, SCREEN_WIDTH - MeasureText(stats, 20) - 16, 12, 20, WHITE);
 
     if (state.tip[0] != '\0')

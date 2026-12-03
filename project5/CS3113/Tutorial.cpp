@@ -154,11 +154,11 @@ void Tutorial::render()
             DrawRectangleLines(cx - 300 + 130, 202, 60, 60, ColorFromHex("#ff6b6b"));
         }
 
-        drawCentredText("...so that tile HAS to be the mine. Flag it! (click it, or press F)", cx, 420, 22,
+        drawCentredText("...so that tile HAS to be the mine. Click it to plant a flag!", cx, 420, 22,
                         ColorFromHex("#ffa94d"));
         drawCentredText("Once a number has all its mines flagged, every other tile", cx, 462, 20, LIGHTGRAY);
         drawCentredText("touching it is safe to step on.", cx, 486, 20, LIGHTGRAY);
-        drawCentredText("Stuck and have to guess? That's what jumps are for (next page).", cx, 526, 20, LIGHTGRAY);
+        drawCentredText("Every field can be solved without guessing, so if you're stuck, look for another clue!", cx, 526, 20, LIGHTGRAY);
         break;
     }
 
@@ -166,21 +166,20 @@ void Tutorial::render()
     {
         drawShadowText("CONTROLS", cx, 60, 48, ColorFromHex("#ffd84d"));
 
-        const char *keys[] = { "W A S D / ARROWS", "CLICK  or  F", "SPACE", "ESC" };
+        const char *keys[] = { "W A S D", "MOUSE CLICK", "ESC" };
         const char *what[] = {
-            "Move one tile at a time",
-            "Plant or remove a flag (flagged tiles are blocked)",
-            "Jump 2 tiles forward, right over the next tile. Limited!",
+            "Walk around (hold to keep moving)",
+            "Plant or remove a flag (flagged tiles are safe to walk on)",
             "Quit the game"
         };
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 3; i++)
         {
-            float y = 150 + i * 75;
+            float y = 180 + i * 90;
             DrawRectangle(cx - 430, y - 10, 250, 46, ColorFromHex("#343a40"));
             drawCentredText(keys[i], cx - 305, y, 22, ColorFromHex("#ffd84d"));
             DrawText(what[i], cx - 160, y + 2, 19, WHITE);
         }
-        drawCentredText("The top bar shows your lives, jumps, mines left and safe tiles left.", cx, 470, 20, LIGHTGRAY);
+        drawCentredText("The top bar shows your lives, mines left and safe tiles left.", cx, 470, 20, LIGHTGRAY);
         drawCentredText("Level 1 is small and easy, so it's a great place to practise!", cx, 500, 20,
                         ColorFromHex("#c3fae8"));
         break;

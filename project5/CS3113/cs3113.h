@@ -12,6 +12,7 @@
 #include <map>
 #include <vector>
 #include <string>
+#include <algorithm>
 
 #define LOG(argument) std::cout << argument << '\n'
 

@@ -2,10 +2,10 @@
 
 LevelC::LevelC(Vector2 origin, const char *bgHexCode)
     : MineLevel{ origin, bgHexCode, LevelConfig{
-          16, 10, 26, 3,
+          16, 10, 26,
           "LEVEL 3 - THE DEEP DARK",
           "assets/music_level3.ogg",
-          "Almost out! Count carefully, use your flags, and save your jumps.",
+          "Almost out! Count carefully and use your flags.",
           WIN
       } } {}
 

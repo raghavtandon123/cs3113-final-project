@@ -67,11 +67,180 @@ bool MineLevel::allSafeTilesConnected() const
     return static_cast<int>(queue.size()) == mConfig.columns * mConfig.rows - mConfig.mineCount;
 }
 
+void MineLevel::countAdjacentMines()
+{
+    mAdjacentMines.assign(mConfig.columns * mConfig.rows, 0);
+
+    for (int row = 0; row < mConfig.rows; row++)
+        for (int col = 0; col < mConfig.columns; col++)
+            for (int dr = -1; dr <= 1; dr++)
+                for (int dc = -1; dc <= 1; dc++)
+                    if ((dr || dc) && inBounds(col + dc, row + dr) &&
+                        mIsMine[index(col + dc, row + dr)])
+                        mAdjacentMines[index(col, row)]++;
+}
+
+/**
+ * Plays the field the way a careful player would, using only the numbers.
+ * Returns true if every safe tile can be found without ever guessing.
+ */
+bool MineLevel::solvableWithoutGuessing() const
+{
+    int total = mConfig.columns * mConfig.rows;
+    int exit  = index(mExitCol, mExitRow);
+
+    std::vector<bool> open(total, false);
+    std::vector<bool> mine(total, false);
+
+    // opens a tile, plus its neighbours if it touches no mines
+    auto reveal = [&](int start)
+    {
+        std::vector<int> stack = { start };
+        while (!stack.empty())
+        {
+            int i = stack.back();
+            stack.pop_back();
+            if (open[i]) continue;
+
+            open[i] = true;
+            if (mAdjacentMines[i] != 0 || i == exit) continue;
+
+            int c = i % mConfig.columns, r = i / mConfig.columns;
+            for (int dr = -1; dr <= 1; dr++)
+                for (int dc = -1; dc <= 1; dc++)
+                    if ((dr || dc) && inBounds(c + dc, r + dr))
+                        stack.push_back(index(c + dc, r + dr));
+        }
+    };
+
+    reveal(index(mStartCol, mStartRow));
+    open[exit] = true; // the stairs are always visible and always safe
+
+    bool progress = true;
+    while (progress)
+    {
+        progress = false;
+
+        // for every open number: which neighbours are still unknown, and how many mines are left
+        std::vector<std::vector<int>> unknown(total);
+        std::vector<int>              minesLeft(total, -1);
+
+        for (int i = 0; i < total; i++)
+        {
+            if (!open[i] || i == exit) continue;
+
+            int c = i % mConfig.columns, r = i / mConfig.columns;
+            int flagged = 0;
+
+            for (int dr = -1; dr <= 1; dr++)
+                for (int dc = -1; dc <= 1; dc++)
+                {
+                    if (!(dr || dc) || !inBounds(c + dc, r + dr)) continue;
+
+                    int n = index(c + dc, r + dr);
+                    if (mine[n]) flagged++;
+                    else if (!open[n]) unknown[i].push_back(n);
+                }
+
+            if (!unknown[i].empty()) minesLeft[i] = mAdjacentMines[i] - flagged;
+        }
+
+        for (int i = 0; i < total && !progress; i++)
+        {
+            if (minesLeft[i] < 0) continue;
+
+            // rule 1: all mines already found, so the rest are safe
+            if (minesLeft[i] == 0)
+            {
+                for (int n : unknown[i]) reveal(n);
+                progress = true;
+            }
+            // rule 2: exactly as many unknown tiles as mines left, so they're all mines
+            else if (minesLeft[i] == static_cast<int>(unknown[i].size()))
+            {
+                for (int n : unknown[i]) mine[n] = true;
+                progress = true;
+            }
+        }
+
+        // rule 3: compare two nearby numbers whose unknown tiles overlap
+        for (int i = 0; i < total && !progress; i++)
+        {
+            if (minesLeft[i] < 0) continue;
+
+            int ci = i % mConfig.columns, ri = i / mConfig.columns;
+            for (int dr = -2; dr <= 2 && !progress; dr++)
+                for (int dc = -2; dc <= 2 && !progress; dc++)
+                {
+                    if (!(dr || dc) || !inBounds(ci + dc, ri + dr)) continue;
+
+                    int j = index(ci + dc, ri + dr);
+                    if (minesLeft[j] < 0) continue;
+
+                    // is every unknown tile of i also an unknown tile of j?
+                    bool subset = true;
+                    for (int n : unknown[i])
+                        if (std::find(unknown[j].begin(), unknown[j].end(), n) == unknown[j].end())
+                            subset = false;
+                    if (!subset) continue;
+
+                    std::vector<int> extra;
+                    for (int n : unknown[j])
+                        if (std::find(unknown[i].begin(), unknown[i].end(), n) == unknown[i].end())
+                            extra.push_back(n);
+                    if (extra.empty()) continue;
+
+                    int extraMines = minesLeft[j] - minesLeft[i];
+
+                    if (extraMines == 0)
+                    {
+                        for (int n : extra) reveal(n);
+                        progress = true;
+                    }
+                    else if (extraMines == static_cast<int>(extra.size()))
+                    {
+                        for (int n : extra) mine[n] = true;
+                        progress = true;
+                    }
+                }
+        }
+
+        // rule 4: use the total mine count once everything else is stuck
+        if (!progress)
+        {
+            int unknownTiles = 0, minesFound = 0;
+            for (int i = 0; i < total; i++)
+            {
+                if (mine[i]) minesFound++;
+                else if (!open[i]) unknownTiles++;
+            }
+
+            int minesRemaining = mConfig.mineCount - minesFound;
+            if (unknownTiles > 0 && (minesRemaining == 0 || minesRemaining == unknownTiles))
+            {
+                for (int i = 0; i < total; i++)
+                {
+                    if (mine[i] || open[i]) continue;
+                    if (minesRemaining == 0) reveal(i);
+                    else mine[i] = true;
+                }
+                progress = true;
+            }
+        }
+    }
+
+    for (int i = 0; i < total; i++)
+        if (!mIsMine[i] && !open[i]) return false;
+
+    return true;
+}
+
 void MineLevel::generateField()
 {
     int total = mConfig.columns * mConfig.rows;
 
-    do
+    // keep making fields until one can be cleared without guessing
+    while (true)
     {
         mIsMine.assign(total, false);
 
@@ -88,17 +257,12 @@ void MineLevel::generateField()
             mIsMine[index(col, row)] = true;
             placed++;
         }
-    } while (!allSafeTilesConnected());
 
-    // count mines around each tile
-    mAdjacentMines.assign(total, 0);
-    for (int row = 0; row < mConfig.rows; row++)
-        for (int col = 0; col < mConfig.columns; col++)
-            for (int dr = -1; dr <= 1; dr++)
-                for (int dc = -1; dc <= 1; dc++)
-                    if ((dr || dc) && inBounds(col + dc, row + dr) &&
-                        mIsMine[index(col + dc, row + dr)])
-                        mAdjacentMines[index(col, row)]++;
+        if (!allSafeTilesConnected()) continue;
+
+        countAdjacentMines();
+        if (solvableWithoutGuessing()) break;
+    }
 }
 
 int MineLevel::revealFrom(int col, int row)
@@ -309,16 +473,14 @@ void MineLevel::initialise()
     mGameState.gotExtraLife = false;
     mGameState.levelName    = mConfig.name;
     mGameState.tip          = mConfig.tip;
-    mGameState.jumpsLeft    = mConfig.jumps;
     mGameState.hitFlash     = 0.0f;
     mGameState.shake        = 0.0f;
 
-    mPlayState       = STANDING;
+    mPlayState       = PLAYING;
     mStateTimer      = 0.0f;
     mShowAllMines    = false;
     mStairsOpen      = false;
     mFlagsPlaced     = 0;
-    mQueuedDirection = -1;
     mMouseWasDown    = true;
     mMessage         = "";
     mMessageTimer    = 0.0f;
@@ -331,7 +493,6 @@ void MineLevel::initialise()
     mRevealSound      = LoadSound("assets/reveal.mp3");
     mFlagSound        = LoadSound("assets/flag.wav");
     mUnflagSound      = LoadSound("assets/unflag.wav");
-    mJumpSound        = LoadSound("assets/jump.wav");
     mExplosionSound   = LoadSound("assets/explosion.mp3");
     mBlockedSound     = LoadSound("assets/blocked.mp3");
     mUnlockSound      = LoadSound("assets/unlock.wav");
@@ -350,8 +511,8 @@ void MineLevel::initialise()
 
     generateField();
 
-    mPlayerCol = mTargetCol = mStartCol;
-    mPlayerRow = mTargetRow = mStartRow;
+    mPlayerCol = mStartCol;
+    mPlayerRow = mStartRow;
 
     mGameState.map = new Map(
         mConfig.columns, mConfig.rows,
@@ -400,69 +561,36 @@ void MineLevel::processInput(Vector2 worldMouse)
     bool clicked   = mouseDown && !mMouseWasDown;
     mMouseWasDown  = mouseDown;
 
-    if (mPlayState == DYING || mPlayState == CLEARED) return;
+    if (mPlayState != PLAYING) return;
 
-    // flags
     if (clicked && mHoverCol != -1) toggleFlag(mHoverCol, mHoverRow);
-
-    if (IsKeyPressed(KEY_F))
-    {
-        int d = mGameState.player->getDirection();
-        toggleFlag(mPlayerCol + DIR_COL[d], mPlayerRow + DIR_ROW[d]);
-    }
-
-    // movement
-    int direction = -1;
-    if      (IsKeyPressed(KEY_A) || IsKeyPressed(KEY_LEFT))  direction = LEFT;
-    else if (IsKeyPressed(KEY_D) || IsKeyPressed(KEY_RIGHT)) direction = RIGHT;
-    else if (IsKeyPressed(KEY_W) || IsKeyPressed(KEY_UP))    direction = UP;
-    else if (IsKeyPressed(KEY_S) || IsKeyPressed(KEY_DOWN))  direction = DOWN;
-
-    if (direction != -1)
-    {
-        if (mPlayState == STANDING) tryMove(direction);
-        else mQueuedDirection = direction;
-    }
-
-    if (IsKeyPressed(KEY_SPACE) && mPlayState == STANDING) tryJump();
 }
 
-void MineLevel::tryMove(int direction)
+bool MineLevel::isBlocked(Vector2 position) const
 {
-    mGameState.player->setDirection(static_cast<Direction>(direction));
+    // keep the explorer's feet inside the field
+    float half = FOOT_SIZE / 2.0f;
+    Vector2 corners[4] = {
+        { position.x - half, position.y - half }, { position.x + half, position.y - half },
+        { position.x - half, position.y + half }, { position.x + half, position.y + half }
+    };
 
-    int col = mPlayerCol + DIR_COL[direction];
-    int row = mPlayerRow + DIR_ROW[direction];
-
-    if (!inBounds(col, row) || mIsFlagged[index(col, row)])
+    for (Vector2 corner : corners)
     {
-        PlaySound(mBlockedSound);
-        return;
+        int col, row;
+        if (!worldToTile(corner, &col, &row)) return true;
     }
-
-    mTargetCol = col;
-    mTargetRow = row;
-    mPlayState = WALKING_TO_TILE;
+    return false;
 }
 
-void MineLevel::tryJump()
+bool MineLevel::onMineHitbox(int col, int row) const
 {
-    int direction = mGameState.player->getDirection();
-    int col = mPlayerCol + DIR_COL[direction] * 2;
-    int row = mPlayerRow + DIR_ROW[direction] * 2;
+    // a mine only goes off when the explorer's centre is inside the middle of its tile
+    Vector2 position = mGameState.player->getPosition();
+    Vector2 centre   = tileCentre(col, row);
+    float   reach    = MINE_HITBOX_SIZE / 2.0f;
 
-    if (mGameState.jumpsLeft <= 0 || !inBounds(col, row) || mIsFlagged[index(col, row)])
-    {
-        PlaySound(mBlockedSound);
-        return;
-    }
-
-    mGameState.jumpsLeft--;
-    mTargetCol = col;
-    mTargetRow = row;
-    mJumpStart = mGameState.player->getPosition();
-    mPlayState = JUMPING_TO_TILE;
-    PlaySound(mJumpSound);
+    return fabs(position.x - centre.x) < reach && fabs(position.y - centre.y) < reach;
 }
 
 void MineLevel::toggleFlag(int col, int row)
@@ -471,7 +599,7 @@ void MineLevel::toggleFlag(int col, int row)
 
     int i = index(col, row);
     if (mIsRevealed[i] || (col == mExitCol && row == mExitRow)) return;
-    if (col == mTargetCol && row == mTargetRow && mPlayState != STANDING) return;
+    if (col == mPlayerCol && row == mPlayerRow) return;
 
     mIsFlagged[i] = !mIsFlagged[i];
     mFlagsPlaced += mIsFlagged[i] ? 1 : -1;
@@ -481,27 +609,19 @@ void MineLevel::toggleFlag(int col, int row)
 }
 
 /*
-    ----------- LANDING ON A TILE -----------
+    ----------- STEPPING ON A TILE -----------
 */
-void MineLevel::arriveOnTile()
+void MineLevel::enterTile(int col, int row)
 {
-    mPlayerCol = mTargetCol;
-    mPlayerRow = mTargetRow;
-    mGameState.player->setPosition(tileCentre(mPlayerCol, mPlayerRow));
-    mGameState.player->setScale({ PLAYER_SIZE, PLAYER_SIZE });
-    mPlayState = STANDING;
+    mPlayerCol = col;
+    mPlayerRow = row;
 
-    PlaySound(mStepSound);
+    // flagged tiles are safe to walk on, and mines are handled by their hitbox
+    if (mIsFlagged[index(col, row)] || mIsMine[index(col, row)]) return;
 
-    if (mIsMine[index(mPlayerCol, mPlayerRow)])
-    {
-        loseLife();
-        return;
-    }
+    if (revealFrom(col, row) > 0) PlaySound(mRevealSound);
 
-    if (revealFrom(mPlayerCol, mPlayerRow) > 0) PlaySound(mRevealSound);
-
-    if (mPlayerCol == mExitCol && mPlayerRow == mExitRow)
+    if (col == mExitCol && row == mExitRow)
     {
         if (mStairsOpen)
         {
@@ -513,21 +633,13 @@ void MineLevel::arriveOnTile()
 
         showMessage("The stairs are locked! Uncover every safe tile first.");
     }
-
-    if (mQueuedDirection != -1)
-    {
-        int queued = mQueuedDirection;
-        mQueuedDirection = -1;
-        tryMove(queued);
-    }
 }
 
 void MineLevel::loseLife()
 {
-    mPlayState       = DYING;
-    mStateTimer      = 1.6f;
-    mQueuedDirection = -1;
-    mShowAllMines    = true;
+    mPlayState    = DYING;
+    mStateTimer   = 1.6f;
+    mShowAllMines = true;
 
     mGameState.hitFlash = 1.0f;
     mGameState.shake    = 1.0f;
@@ -546,48 +658,38 @@ void MineLevel::update(float deltaTime)
     mGameState.hitFlash = fmaxf(0.0f, mGameState.hitFlash - deltaTime * 1.2f);
     mGameState.shake    = fmaxf(0.0f, mGameState.shake - deltaTime * 1.5f);
 
-    mMessageTimer   = fmaxf(0.0f, mMessageTimer - deltaTime);
-    mGameState.tip  = mMessageTimer > 0.0f ? mMessage : mConfig.tip;
+    mMessageTimer  = fmaxf(0.0f, mMessageTimer - deltaTime);
+    mGameState.tip = mMessageTimer > 0.0f ? mMessage : mConfig.tip;
 
     Entity *player = mGameState.player;
 
-    if (mPlayState == WALKING_TO_TILE || mPlayState == JUMPING_TO_TILE)
-    {
-        bool    jumping = mPlayState == JUMPING_TO_TILE;
-        Vector2 target  = tileCentre(mTargetCol, mTargetRow);
-        Vector2 toGo    = Vector2Subtract(target, player->getPosition());
-        float   speed   = jumping ? JUMP_SPEED : WALK_SPEED;
+    if (mPlayState != PLAYING) player->resetMovement();
 
-        player->setSpeed(speed);
-        player->resetMovement();
+    player->setSpeed(WALK_SPEED);
 
-        if (GetLength(toGo) <= speed * deltaTime)
-        {
-            arriveOnTile();
-        }
-        else
-        {
-            Direction facing = player->getDirection();
-            if      (toGo.x < -0.5f) player->moveLeft();
-            else if (toGo.x >  0.5f) player->moveRight();
-            if      (toGo.y < -0.5f) player->moveUp();
-            else if (toGo.y >  0.5f) player->moveDown();
-            player->setDirection(facing);
-
-            // the explorer grows as they rise and shrinks as they land
-            if (jumping)
-            {
-                float total    = Vector2Distance(mJumpStart, target);
-                float progress = 1.0f - GetLength(toGo) / total;
-                float lift     = sinf(progress * PI);
-                player->setScale({ PLAYER_SIZE * (1.0f + 0.45f * lift),
-                                   PLAYER_SIZE * (1.0f + 0.45f * lift) });
-            }
-        }
-    }
-    else player->resetMovement();
-
+    // move, then undo each axis that would walk off the field
+    Vector2 before = player->getPosition();
     player->update(deltaTime, nullptr, nullptr, nullptr, 0);
+    Vector2 after = player->getPosition();
+
+    Vector2 position = { after.x, before.y };
+    if (isBlocked(position)) position.x = before.x;
+    position.y = after.y;
+    if (isBlocked(position)) position.y = before.y;
+    player->setPosition(position);
+
+    // the tile under the explorer's centre is the one they are standing on
+    int col, row;
+    if (mPlayState == PLAYING && worldToTile(position, &col, &row) &&
+        (col != mPlayerCol || row != mPlayerRow))
+    {
+        PlaySound(mStepSound);
+        enterTile(col, row);
+    }
+
+    int i = index(mPlayerCol, mPlayerRow);
+    if (mPlayState == PLAYING && mIsMine[i] && !mIsFlagged[i] && onMineHitbox(mPlayerCol, mPlayerRow))
+        loseLife();
 
     for (Entity *helper : mGameState.props)
     {
@@ -650,7 +752,7 @@ void MineLevel::shutdown()
         mGameState.bgm = {};
 
         UnloadSound(mStepSound);        UnloadSound(mRevealSound);      UnloadSound(mFlagSound);
-        UnloadSound(mUnflagSound);      UnloadSound(mJumpSound);        UnloadSound(mExplosionSound);
+        UnloadSound(mUnflagSound);      UnloadSound(mExplosionSound);
         UnloadSound(mBlockedSound);     UnloadSound(mUnlockSound);      UnloadSound(mClearSound);
         UnloadSound(mHelperFlagSound);  UnloadSound(mHelperClearSound); UnloadSound(mExtraLifeSound);
     }

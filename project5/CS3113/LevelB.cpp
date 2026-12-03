@@ -2,7 +2,7 @@
 
 LevelB::LevelB(Vector2 origin, const char *bgHexCode)
     : MineLevel{ origin, bgHexCode, LevelConfig{
-          12, 9, 14, 3,
+          12, 9, 14,
           "LEVEL 2 - THE FOREST",
           "assets/music_level2.ogg",
           "Uncover every safe tile to unlock the stairs. Catch the helpers if you can!",

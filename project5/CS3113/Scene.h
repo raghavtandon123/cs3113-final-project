@@ -17,7 +17,6 @@ struct GameState
 
     const char *levelName = "";
     const char *tip       = "";
-    int         jumpsLeft = 0;
     int         minesLeft = 0;
     int         tilesLeft = 0;
     float       hitFlash  = 0.0f;
