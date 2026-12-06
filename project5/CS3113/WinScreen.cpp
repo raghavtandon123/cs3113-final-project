@@ -1,0 +1,61 @@
+#include "WinScreen.h"
+
+WinScreen::WinScreen(Vector2 origin, const char *bgHexCode) : Scene{ origin, bgHexCode } {}
+
+WinScreen::~WinScreen() { shutdown(); }
+
+void WinScreen::initialise()
+{
+    mGameState.nextSceneID = NO_SCENE;
+    mGameState.playerHit   = false;
+    mGameState.player      = nullptr;
+    mTime = 0.0f;
+
+    mJingle = LoadSound("assets/win.mp3");
+    mSelect = LoadSound("assets/select.mp3");
+    mText   = LoadTexture("assets/text/win.png");
+    PlaySound(mJingle);
+
+    std::map<Direction, std::vector<int>> atlas = { { DOWN, { 12, 13, 14, 15 } }, { LEFT, { 0, 1, 2, 3 } }, { RIGHT, { 8, 9, 10, 11 } }, { UP, { 4, 5, 6, 7 } } };
+    mGameState.props.push_back(new Entity({ mOrigin.x, mOrigin.y + 10.0f }, { 110.0f, 110.0f },
+        "assets/explorer.png", ATLAS, { 4, 4 }, atlas, NONE));
+    mGameState.props.back()->setDirection(DOWN);
+}
+
+void WinScreen::processInput(Vector2 worldMouse)
+{
+    if (IsKeyPressed(KEY_ENTER))
+    {
+        PlaySound(mSelect);
+        mGameState.nextSceneID = MENU;
+    }
+}
+
+void WinScreen::update(float deltaTime)
+{
+    mTime += deltaTime;
+    for (Entity *e : mGameState.props) e->update(deltaTime, nullptr, nullptr, nullptr, 0);
+}
+
+void WinScreen::render()
+{
+    ClearBackground(ColorFromHex(mBGColourHexCode));
+
+    for (Entity *e : mGameState.props) e->render();
+
+    drawImage(&mText, 0.0f, 0.0f);
+}
+
+void WinScreen::shutdown()
+{
+    for (Entity *e : mGameState.props) delete e;
+    mGameState.props.clear();
+
+    if (mJingle.frameCount > 0)
+    {
+        UnloadSound(mJingle);
+        UnloadSound(mSelect);
+        UnloadTexture(mText);
+        mJingle = {};
+    }
+}

@@ -1,0 +1,19 @@
+Music: "8bit Action Stage Select" by MintoDog (CC0)
+https://opengameart.org/content/8bit-action-stage-select
+  music_menu.ogg   = select_beach
+  music_level1.ogg = select_plains
+  music_level2.ogg = select_forest
+  music_level3.ogg = select_underground
+
+Sound effects: "Zuujis sound effects" by Zuujis (CC0)
+https://github.com/zuujis-cc0/free-game-assets-sounds
+  reveal, explosion, blocked, level_clear, win, lose, select, helper_flag, helper_clear, extra_life
+
+Sound effects: "Interface Sounds" by Kenney (CC0)
+https://kenney.nl/assets/interface-sounds
+  step, flag, unflag, unlock
+
+Explorer, helper and tile art: made for this project
+
+Text images (assets/text) use the Fredoka font by The Fredoka Project Authors (SIL Open Font License)
+https://fonts.google.com/specimen/Fredoka
